@@ -1,4 +1,4 @@
-const CACHE = 'maatu-v1';
+const CACHE = 'maatu-v2';
 const SHELL = ['./', './manifest.json', './icons/icon-192.png', './icons/icon-512.png'];
 const FONT_HOSTS = ['fonts.googleapis.com', 'fonts.gstatic.com'];
 const cacheable = (url) => url.origin === self.location.origin || FONT_HOSTS.includes(url.hostname);

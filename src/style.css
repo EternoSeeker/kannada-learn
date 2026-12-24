@@ -1,24 +1,29 @@
-/* Haldi and kumkum: the two colours of the Kannada flag. Signboards put Kannada first, English under it. */
+/* Western Ghats green and sandalwood, with the yellow and red of the Kannada flag kept as a thin stripe.
+   Signboards put Kannada first, English under it. */
 :root {
   color-scheme: light dark;
-  --haldi: #ffc21a;
-  --kumkum: #b5122b;
-  --on-haldi: #3b0a12;
-  --ground: #ffffff;
-  --ink: #2c0d12;
-  --soft: #72545a;
-  --line: #e6d9dc;
-  --fill: #f6f0f1;
-  --good: #13734a;
-  --close: #9a5b00;
-  --miss: #b5122b;
+  --primary: #1f5c46;
+  --accent: #1f5c46;
+  --hero: #f1e8d2;
+  --on-hero: #1c3a2e;
+  --flag-yellow: #e9b840;
+  --flag-red: #b0463c;
+  --ground: #fcfaf5;
+  --ink: #1f2a24;
+  --soft: #586359;
+  --line: #e4decd;
+  --fill: #f4efe2;
+  --good: #176b45;
+  --close: #865500;
+  --miss: #a33d34;
   --display: 'Baloo Tamma 2', 'Noto Sans Kannada', system-ui, sans-serif;
   --body: 'Anek Kannada', 'Noto Sans Kannada', system-ui, sans-serif;
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --ground: #24090f; --ink: #fff3e2; --soft: #d0abb0; --line: #532a32; --fill: #381219;
-    --good: #6fd6a4; --close: #ffc21a; --miss: #ff929d;
+    --primary: #2f7559; --accent: #8fccac; --hero: #1b2a22; --on-hero: #eee7d3;
+    --ground: #121915; --ink: #ebe7da; --soft: #a7b2a9; --line: #2d3a32; --fill: #1d2721;
+    --good: #7fd3a6; --close: #e6bd62; --miss: #f0998d;
   }
 }
 * { box-sizing: border-box; }
@@ -50,7 +55,7 @@ a { color: inherit; }
   min-height: 3rem; padding: 0.4rem 1.1rem; border: 2px solid currentColor; border-radius: 0.5rem;
   background: transparent; font-weight: 600; text-decoration: none; text-align: center; cursor: pointer;
 }
-.btn.primary, .btn.red { background: var(--kumkum); border-color: var(--kumkum); color: #fff; }
+.btn.primary, .btn.red { background: var(--primary); border-color: var(--primary); color: #fff; }
 .btn.wide { width: 100%; }
 .btn:active { transform: translateY(1px); }
 .iconbtn { display: inline-flex; align-items: center; justify-content: center; width: 3rem; height: 3rem; border: 0; background: none; flex: none; cursor: pointer; }
@@ -71,7 +76,7 @@ a { color: inherit; }
 .row .btn { flex: 1; }
 .mic { width: 100%; margin-top: 0.6rem; min-height: 3.75rem; font-size: 1.1875rem; }
 .swap { display: inline-flex; }
-.mic.on { background: var(--on-haldi); border-color: var(--on-haldi); color: var(--haldi); }
+.mic.on { background: var(--on-hero); border-color: var(--on-hero); color: var(--hero); }
 .mic.on .swap { animation: pulse 1s ease-in-out infinite alternate; }
 @keyframes pulse { to { transform: scale(1.35); } }
 .feedback { margin-top: 0.75rem; }
@@ -84,7 +89,8 @@ a { color: inherit; }
 .heard { min-height: 1.6em; }
 
 /* Learn */
-.hero { background: var(--haldi); color: var(--on-haldi); padding: calc(0.5rem + env(safe-area-inset-top)) 1.25rem 1.5rem; border-bottom: 0.75rem solid var(--kumkum); --good: #0b5a38; --close: #6b3a00; --miss: #a30d25; }
+.hero { position: relative; background: var(--hero); color: var(--on-hero); padding: calc(0.5rem + env(safe-area-inset-top)) 1.25rem 1.5rem; }
+.hero::after { content: ''; position: absolute; inset: auto 0 0; height: 0.375rem; background: linear-gradient(var(--flag-yellow) 50%, var(--flag-red) 50%); }
 .hero-top { display: flex; align-items: center; justify-content: space-between; margin: 0 -0.75rem 0.75rem 0; }
 .brand { font: 600 1.125rem/1 var(--display); }
 .brand b { font-size: 1.5rem; }
@@ -93,11 +99,11 @@ a { color: inherit; }
 .now { padding: 1.25rem; display: grid; gap: 0.75rem; }
 .units h2, main > section > h2, main > div > section > h2 { padding: 1.5rem 1.25rem 0.5rem; }
 .unit { display: grid; grid-template-columns: 7rem 1fr; gap: 1rem; padding: 1.1rem 1.25rem; border-top: 1px solid var(--line); align-items: start; }
-.sign { font: 700 1.5rem/1.3 var(--display); color: var(--miss); overflow-wrap: anywhere; }
+.sign { font: 700 1.5rem/1.3 var(--display); color: var(--accent); overflow-wrap: anywhere; }
 .unit-text p { color: var(--soft); }
 .lessons { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.6rem; }
 .lesson { display: inline-flex; align-items: center; justify-content: center; min-height: 2.75rem; min-width: 5.5rem; padding: 0 0.75rem; background: var(--fill); border-radius: 0.4rem; text-decoration: none; font-weight: 500; }
-.lesson.done { background: var(--haldi); color: var(--on-haldi); }
+.lesson.done { background: var(--primary); color: #fff; }
 
 /* Pages */
 .page-top { padding: calc(1.5rem + env(safe-area-inset-top)) 1.25rem 1rem; }
@@ -107,11 +113,11 @@ a { color: inherit; }
 .phrase { display: grid; width: 100%; text-align: left; padding: 0.75rem 1.25rem; border: 0; background: none; cursor: pointer; }
 .phrase .kn { font: 600 1.375rem/1.4 var(--display); }
 .phrase .ro { color: var(--soft); }
-.phrase em { font-style: normal; font-weight: 600; color: var(--miss); margin-left: 0.6rem; }
+.phrase em { font-style: normal; font-weight: 600; color: var(--accent); margin-left: 0.6rem; }
 input[type='search'] { width: 100%; min-height: 3rem; padding: 0 0.9rem; border: 2px solid var(--soft); border-radius: 0.5rem; background: var(--ground); }
-input[type='range'] { width: 100%; accent-color: var(--kumkum); min-height: 2.5rem; }
+input[type='range'] { width: 100%; accent-color: var(--primary); min-height: 2.5rem; }
 .check { display: flex; align-items: center; gap: 0.6rem; min-height: 2.75rem; }
-.check input { width: 1.4rem; height: 1.4rem; accent-color: var(--kumkum); }
+.check input { width: 1.4rem; height: 1.4rem; accent-color: var(--primary); }
 summary { min-height: 2.75rem; display: list-item; padding: 0.6rem 0; cursor: pointer; font-weight: 600; }
 details p + p { margin-top: 0.5rem; }
 
@@ -125,12 +131,12 @@ legend { font: 700 1.125rem/1.2 var(--display); padding: 0; margin-bottom: 0.6re
 .chip span { font-weight: 600; }
 .chip span[lang='kn'] { font: 600 1.375rem/1.35 var(--display); }
 .chip small { color: var(--soft); font-size: 0.9rem; }
-.chip[aria-pressed='true'] { background: var(--haldi); border-color: var(--haldi); color: var(--on-haldi); }
+.chip[aria-pressed='true'] { background: var(--primary); border-color: var(--primary); color: #fff; }
 .chip[aria-pressed='true'] small { color: inherit; }
 .note { margin-top: 0.9rem; color: var(--soft); }
 .rules { padding: 0 1.25rem; display: grid; gap: 0.6rem; }
 .rules p { display: grid; grid-template-columns: 3rem 1fr; align-items: baseline; }
-.rules b { font: 700 1.625rem/1.1 var(--display); color: var(--miss); }
+.rules b { font: 700 1.625rem/1.1 var(--display); color: var(--accent); }
 .pair { padding: 1rem 1.25rem; border-top: 1px solid var(--line); }
 .pair .bank { margin-top: 0.7rem; }
 .pair .chip { flex: 1; }
@@ -142,12 +148,12 @@ legend { font: 700 1.125rem/1.2 var(--display); padding: 0; margin-bottom: 0.6re
 /* Session */
 .session-top { display: flex; align-items: center; gap: 0.5rem; padding: calc(0.5rem + env(safe-area-inset-top)) 1.25rem 0.5rem 0.5rem; }
 .progress { flex: 1; height: 0.6rem; background: var(--fill); border-radius: 1rem; overflow: hidden; }
-.progress span { display: block; height: 100%; background: var(--haldi); }
+.progress span { display: block; height: 100%; background: var(--primary); }
 .step { padding: 1rem 1.25rem; }
 .step .lead { color: var(--soft); margin-bottom: 0.25rem; }
 .ask { margin-bottom: 1rem; }
 .foot { display: grid; grid-auto-flow: row; gap: 0.75rem; margin-top: 1.5rem; }
-.bigplay { display: grid; place-items: center; width: 7rem; height: 7rem; margin: 1rem 0; border: 0; border-radius: 50%; background: var(--haldi); color: var(--on-haldi); cursor: pointer; }
+.bigplay { display: grid; place-items: center; width: 7rem; height: 7rem; margin: 1rem 0; border: 0; border-radius: 50%; background: var(--primary); color: #fff; cursor: pointer; }
 .bigplay svg { width: 3rem; height: 3rem; }
 .options { display: grid; gap: 0.6rem; }
 .option { display: grid; text-align: left; min-height: 3.5rem; align-content: center; padding: 0.6rem 1rem; border: 2px solid var(--line); border-radius: 0.5rem; background: var(--ground); color: var(--ink); font-weight: 500; cursor: pointer; }
@@ -160,14 +166,14 @@ legend { font: 700 1.125rem/1.2 var(--display); padding: 0; margin-bottom: 0.6re
 .line.wrong { border-color: var(--miss); border-bottom-style: dashed; }
 
 /* Sheet */
-.sheet { width: 100%; max-width: 34rem; max-height: 88dvh; margin: auto auto 0; padding: 0.75rem 1.25rem calc(1.5rem + env(safe-area-inset-bottom)); border: 0; border-top: 0.6rem solid var(--haldi); background: var(--ground); color: var(--ink); }
-.sheet::backdrop { background: rgb(44 13 18 / 0.6); }
+.sheet { width: 100%; max-width: 34rem; max-height: 88dvh; margin: auto auto 0; padding: 0.75rem 1.25rem calc(1.5rem + env(safe-area-inset-bottom)); border: 0; border-top: 0.6rem solid var(--primary); background: var(--ground); color: var(--ink); }
+.sheet::backdrop { background: rgb(12 24 18 / 0.6); }
 .sheet-top { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-right: -0.75rem; }
 
 /* Nav */
 nav { position: fixed; inset: auto 0 0; display: flex; justify-content: center; background: var(--ground); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }
 nav a { flex: 1; max-width: 6.8rem; display: grid; justify-items: center; gap: 0.1rem; padding: 0.55rem 0 0.45rem; text-decoration: none; font-size: 0.875rem; color: var(--soft); border-top: 4px solid transparent; }
-nav a[aria-current] { color: var(--miss); border-color: var(--miss); font-weight: 600; }
+nav a[aria-current] { color: var(--accent); border-color: var(--accent); font-weight: 600; }
 body[data-page='lesson'] nav { display: none; }
 
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation: none !important; } }
