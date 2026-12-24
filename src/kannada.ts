@@ -3,25 +3,34 @@
 const VIRAMA = '್';
 const ZW = /[\u200b\u200c\u200d]/g;
 
-const CONSONANTS: Record<string, string> = {
-  ಕ: 'k', ಖ: 'kh', ಗ: 'g', ಘ: 'gh', ಙ: 'ng',
-  ಚ: 'ch', ಛ: 'chh', ಜ: 'j', ಝ: 'jh', ಞ: 'ny',
-  ಟ: 'T', ಠ: 'Th', ಡ: 'D', ಢ: 'Dh', ಣ: 'N',
-  ತ: 't', ಥ: 'th', ದ: 'd', ಧ: 'dh', ನ: 'n',
-  ಪ: 'p', ಫ: 'f', ಬ: 'b', ಭ: 'bh', ಮ: 'm',
-  ಯ: 'y', ರ: 'r', ಲ: 'l', ವ: 'v', ಶ: 'sh', ಷ: 'sh', ಸ: 's', ಹ: 'h', ಳ: 'L',
-};
-const VOWELS: Record<string, string> = {
-  ಅ: 'a', ಆ: 'ā', ಇ: 'i', ಈ: 'ī', ಉ: 'u', ಊ: 'ū', ಋ: 'ru',
-  ಎ: 'e', ಏ: 'ē', ಐ: 'ai', ಒ: 'o', ಓ: 'ō', ಔ: 'au',
-};
+// Each letter as [IAST, IPA]. IAST has no short e and o, so Kannada uses e/ē and o/ō (as ISO 15919 does).
+const table = (rows: string) => Object.fromEntries(rows.trim().split(/\s+/).map((r) => {
+  const [kn, iast, ipa] = r.split(':');
+  return [kn, [iast, ipa] as const];
+}));
+const CONSONANTS = table(`
+  ಕ:k:k ಖ:kh:kʰ ಗ:g:ɡ ಘ:gh:ɡʱ ಙ:ṅ:ŋ
+  ಚ:c:tʃ ಛ:ch:tʃʰ ಜ:j:dʒ ಝ:jh:dʒʱ ಞ:ñ:ɲ
+  ಟ:ṭ:ʈ ಠ:ṭh:ʈʰ ಡ:ḍ:ɖ ಢ:ḍh:ɖʱ ಣ:ṇ:ɳ
+  ತ:t:t̪ ಥ:th:t̪ʰ ದ:d:d̪ ಧ:dh:d̪ʱ ನ:n:n
+  ಪ:p:p ಫ:ph:pʰ ಬ:b:b ಭ:bh:bʱ ಮ:m:m
+  ಯ:y:j ರ:r:ɾ ಲ:l:l ವ:v:ʋ ಶ:ś:ʃ ಷ:ṣ:ʂ ಸ:s:s ಹ:h:h ಳ:ḷ:ɭ
+`);
+const VOWELS = table(`
+  ಅ:a:a ಆ:ā:aː ಇ:i:i ಈ:ī:iː ಉ:u:u ಊ:ū:uː ಋ:ṛ:ɾu
+  ಎ:e:e ಏ:ē:eː ಐ:ai:ai̯ ಒ:o:o ಓ:ō:oː ಔ:au:au̯
+`);
+/** English words where ಫ is said as f. */
+const F_LOANS = /ಕಾಫಿ|ಫೋನ್/;
+/** Before these, ಂ takes the nasal made in the same place. */
+const NASALS: [string, string][] = [['ಕಖಗಘ', 'ŋ'], ['ಚಛಜಝ', 'ɲ'], ['ಟಠಡಢ', 'ɳ'], ['ತಥದಧನಸ', 'n']];
 const SIGNS: Record<string, string> = {
   'ಾ': 'ಆ', 'ಿ': 'ಇ', 'ೀ': 'ಈ', 'ು': 'ಉ', 'ೂ': 'ಊ', 'ೃ': 'ಋ',
   'ೆ': 'ಎ', 'ೇ': 'ಏ', 'ೈ': 'ಐ', 'ೊ': 'ಒ', 'ೋ': 'ಓ', 'ೌ': 'ಔ',
 };
 const isLetter = (c: string) => c in CONSONANTS || c in VOWELS;
 
-export interface Syllable { text: string; roman: string }
+export interface Syllable { text: string; iast: string; ipa: string }
 
 function split(word: string): string[] {
   const out: string[] = [];
@@ -34,33 +43,51 @@ function split(word: string): string[] {
   return out;
 }
 
-function romanise(cluster: string, next: string | undefined): string {
-  let s = '';
+function transcribe(cluster: string, next: string | undefined, loanF: boolean): Omit<Syllable, 'text'> {
+  let iast = '', ipa = '';
   let open = false; // a consonant is waiting for its vowel
+  let last = '';
+  const add = ([r, p]: readonly [string, string]) => { iast += r; ipa += p; };
+  const inherent = () => { if (open) { add(VOWELS['ಅ']); open = false; } };
   for (const c of cluster) {
-    if (c in CONSONANTS) { s += CONSONANTS[c]; open = true; }
-    else if (c in VOWELS) s += VOWELS[c];
-    else if (c in SIGNS) { s += VOWELS[SIGNS[c]]; open = false; }
+    if (c in CONSONANTS) {
+      const [r, p] = CONSONANTS[c];
+      const said = c === 'ಫ' && loanF ? 'f' : p;
+      iast += r;
+      // A doubled consonant is one long sound.
+      ipa = c === last && ipa.endsWith(said) ? `${ipa}ː` : ipa + said;
+      last = c;
+      open = true;
+    } else if (c in VOWELS) add(VOWELS[c]);
+    else if (c in SIGNS) { add(VOWELS[SIGNS[c]]); open = false; }
     else if (c === VIRAMA) open = false;
-    else {
-      if (open) { s += 'a'; open = false; }
-      if (c === 'ಂ') s += !next || 'ಪಫಬಭಮವ'.includes(next[0]) ? 'm' : 'n';
-      if (c === 'ಃ') s += 'h';
-    }
+    else if (c === 'ಂ') { inherent(); add(['ṃ', NASALS.find(([set]) => next && set.includes(next[0]))?.[1] ?? 'm']); }
+    else if (c === 'ಃ') { inherent(); add(['ḥ', 'h']); }
+    else if (!/[\u200b-\u200d]/.test(c)) { inherent(); iast += c; if (!/\p{P}/u.test(c)) ipa += c; }
   }
-  return (open ? s + 'a' : s).replace('jny', 'gny');
+  inherent();
+  return { iast, ipa };
 }
 
-/** Words, each as a list of syllables with their pronunciation. */
+/** Words, each as a list of syllables in IAST and IPA. */
 export function syllables(phrase: string): Syllable[][] {
   return phrase.split(/\s+/).filter(Boolean).map((w) => {
     const parts = split(w);
-    return parts.map((text, i) => ({ text, roman: romanise(text, parts[i + 1]) }));
+    const loanF = F_LOANS.test(w);
+    return parts.map((text, i) => ({ text, ...transcribe(text, parts[i + 1], loanF) }));
   });
 }
 
-export const roman = (phrase: string) =>
-  syllables(phrase).map((w) => w.map((s) => s.roman).join('')).join(' ');
+const join = (phrase: string, key: 'iast' | 'ipa') =>
+  syllables(phrase).map((w) => w.map((s) => s[key]).join('')).join(' ');
+export const iast = (phrase: string) => join(phrase, 'iast');
+/** Broad IPA, worked out from the spelling. */
+export const ipa = (phrase: string) => `/${join(phrase, 'ipa')}/`;
+
+/** The way people type Kannada in English letters, so that search finds "chennagi" and "nange". */
+export const casual = (phrase: string) => iast(phrase)
+  .replace(/c(h?)/g, (_, h) => (h ? 'chh' : 'ch')).replace(/[śṣ]/g, 'sh').replace(/ṛ/g, 'ru')
+  .replace(/ṃ(?=[pbm]|$|[^\p{L}])/gu, 'm').replace(/ṃ/g, 'n').replace(/ph/g, 'f');
 
 // ---------- Comparison ----------
 

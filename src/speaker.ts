@@ -1,17 +1,18 @@
 // The heart of the app: a phrase in syllables, with listen, say, and marked feedback.
 import { h, icon } from './dom';
-import { judge, syllables, isClear, NEAR, type Result, type TipKind, type Mark } from './kannada';
+import { judge, ipa, syllables, isClear, NEAR, type Result, type TipKind, type Mark } from './kannada';
 import { canRecognise, canRecord, listen, playBlob, record, speak, type HearError } from './speech';
 import { settings, spoke } from './store';
 
 export function tiles(kn: string): HTMLElement {
   const words = syllables(kn);
   const n = words.flat().length;
-  return h('p', { class: `tiles ${n > 12 ? 'tiles-s' : n > 6 ? 'tiles-m' : ''}` },
+  const line = h('p', { class: `tiles ${n > 12 ? 'tiles-s' : n > 6 ? 'tiles-m' : ''}` },
     h('span', { class: 'sr', lang: 'kn' }, kn),
     ...words.map((word) => h('span', { class: 'word', 'aria-hidden': 'true' },
       ...word.map((s) => h('span', { class: 'syl' },
-        h('b', { lang: 'kn' }, s.text), settings.roman && h('i', null, s.roman))))));
+        h('b', { lang: 'kn' }, s.text), settings.roman && h('i', { lang: 'kn-Latn' }, s.iast))))));
+  return h('div', null, line, settings.roman && h('p', { class: 'ipa', lang: 'kn-fonipa' }, ipa(kn)));
 }
 
 const TIPS: Record<TipKind, (syl: string) => string> = {

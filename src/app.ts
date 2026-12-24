@@ -1,6 +1,6 @@
 import { h, icon, shuffle } from './dom';
 import { ALL, byId, CONSONANT_CHART, lessons, NOUNS, PAIRS, PATTERNS, UNITS, VOWEL_CHART, type Pair, type Phrase } from './data';
-import { roman } from './kannada';
+import { casual, iast, ipa } from './kannada';
 import { canRecognise, speak, voiceState } from './speech';
 import { speakerPanel, stopAll } from './speaker';
 import { lessonSteps, reviewSteps, runSession } from './session';
@@ -125,7 +125,7 @@ function phraseRow(p: Phrase, flag?: string) {
       sheet(p.en, h('div', null, speakerPanel(p.kn, { id: p.id, also: p.also }), p.note && h('p', { class: 'note' }, p.note)));
       void speak(p.kn);
     },
-  }, h('span', { class: 'kn', lang: 'kn' }, p.kn), h('span', { class: 'ro' }, roman(p.kn)), h('span', { class: 'en' }, p.en, flag && h('em', null, flag))));
+  }, h('span', { class: 'kn', lang: 'kn' }, p.kn), h('span', { class: 'ro' }, iast(p.kn)), h('span', { class: 'ipa' }, ipa(p.kn)), h('span', { class: 'en' }, p.en, flag && h('em', null, flag))));
 }
 
 function phrases() {
@@ -133,7 +133,7 @@ function phrases() {
   const fold = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   const draw = (q: string) => {
     const f = fold(q.trim());
-    const groups = UNITS.map((u) => ({ u, ps: u.phrases.filter((p) => !f || fold(`${p.en} ${roman(p.kn)}`).includes(f) || p.kn.includes(q.trim()) || fold(u.title).includes(f)) })).filter((g) => g.ps.length);
+    const groups = UNITS.map((u) => ({ u, ps: u.phrases.filter((p) => !f || fold(`${p.en} ${iast(p.kn)} ${casual(p.kn)}`).includes(f) || p.kn.includes(q.trim()) || fold(u.title).includes(f)) })).filter((g) => g.ps.length);
     out.replaceChildren(...(groups.length
       ? groups.map((g) => h('section', null, h('h2', null, g.u.title), h('ul', { class: 'list' }, ...g.ps.map((p) => phraseRow(p)))))
       : [h('p', { class: 'pad' }, `No phrase matches "${q}". Try one word, like "water" or "stop".`)]));
@@ -157,8 +157,8 @@ function build() {
     h('section', { class: 'built' }, h('h2', null, pat.en(noun.en)),
       speakerPanel(kn, { also: pat.also?.(noun.kn) }), h('p', { class: 'note' }, pat.hint)),
     h('div', { class: 'pad' },
-      slot('Pattern', PATTERNS.map((p) => ({ label: p.en('…'), sub: [roman(p.before), '…', roman(p.after)].filter(Boolean).join(' '), on: p === pat, pick: () => { pat = p; } }))),
-      slot('Word', NOUNS.filter((n) => n.kinds.includes(pat.kind)).map((n) => ({ label: n.en, sub: roman(n.kn), on: n === noun, pick: () => { noun = n; } })))));
+      slot('Pattern', PATTERNS.map((p) => ({ label: p.en('…'), sub: [iast(p.before), '…', iast(p.after)].filter(Boolean).join(' '), on: p === pat, pick: () => { pat = p; } }))),
+      slot('Word', NOUNS.filter((n) => n.kinds.includes(pat.kind)).map((n) => ({ label: n.en, sub: `${iast(n.kn)} ${ipa(n.kn)}`, on: n === noun, pick: () => { noun = n; } })))));
 }
 
 // ---------- Sounds ----------
@@ -170,10 +170,10 @@ function pairBlock(p: Pair) {
   const buttons = words.map((wd, i) => h('button', {
     type: 'button', class: 'chip', onclick: () => {
       if (answer < 0) { say(wd); return; }
-      status.textContent = i === answer ? 'Yes, that was it.' : `It was ${roman(words[answer][0])}, ${words[answer][1]}.`;
+      status.textContent = i === answer ? 'Yes, that was it.' : `It was ${iast(words[answer][0])}, ${words[answer][1]}.`;
       answer = -1;
     },
-  }, h('span', { lang: 'kn' }, wd[0]), h('small', null, `${roman(wd[0])}, ${wd[1]}`)));
+  }, h('span', { lang: 'kn' }, wd[0]), h('small', null, `${iast(wd[0])} ${ipa(wd[0])}, ${wd[1]}`)));
   return h('article', { class: 'pair' }, h('h3', null, p.title), h('p', null, p.how),
     h('div', { class: 'bank' }, ...buttons),
     voiceState() !== 'missing' && h('button', {
@@ -187,13 +187,13 @@ function pairBlock(p: Pair) {
 function sounds() {
   const chart = (rows: [string, string, string][]) => h('div', { class: 'chart' }, ...rows.map(([l, word, en]) =>
     h('button', {
-      type: 'button', 'aria-label': `${roman(l)}, as in ${roman(word)}, ${en}`,
-      onclick: () => { sheet(`${roman(l)}, as in "${en}"`, h('div', null, speakerPanel(word))); void speak(`${l}. ${word}`); },
-    }, h('b', { lang: 'kn' }, l), h('small', null, roman(l)))));
+      type: 'button', 'aria-label': `${iast(l)}, as in ${iast(word)}, ${en}`,
+      onclick: () => { sheet(`${iast(l)}, as in "${en}"`, h('div', null, speakerPanel(word))); void speak(`${l}. ${word}`); },
+    }, h('b', { lang: 'kn' }, l), h('small', null, iast(l)), h('small', { class: 'ipa' }, ipa(l)))));
   page(top('Sounds'),
     h('section', { class: 'rules' },
       h('p', null, h('b', null, 'ā'), 'A line on top means hold the vowel twice as long.'),
-      h('p', null, h('b', null, 'T'), 'A capital letter means curl your tongue back: T, D, N, L.'),
+      h('p', null, h('b', null, 'ṭ'), 'A dot underneath means curl your tongue back: ṭ, ḍ, ṇ, ḷ.'),
       h('p', null, h('b', null, 'tt'), 'A doubled letter means pause on it, then release.')),
     h('section', null, h('h2', null, 'Pairs that change the meaning'), ...shuffleOnce().map(pairBlock)),
     h('section', null, h('h2', null, 'Vowels'), chart(VOWEL_CHART)),
@@ -226,7 +226,7 @@ function setup() {
         : "This browser can't check speech. Use Chrome on Android for that. Here you can record yourself and compare by ear."),
       h('p', { class: 'quiet' }, "It tells you whether you would be understood, not how native you sound. Your browser's speech service, such as Google's in Chrome, processes the audio. This app doesn't store it."),
       h('h2', null, 'Display'),
-      h('label', { class: 'check' }, ro, 'Show pronunciation under the letters'),
+      h('label', { class: 'check' }, ro, 'Show IAST and IPA pronunciation'),
       h('h2', null, 'Progress'),
       h('p', null, `${store.knownCount()} of ${ALL.length} phrases started. Progress is saved on this device only.`),
       h('button', { class: 'btn', type: 'button', onclick: () => { if (confirm('Erase all progress on this device? This cannot be undone.')) { store.reset(); render(); } } }, 'Erase progress'),

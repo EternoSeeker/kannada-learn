@@ -1,7 +1,7 @@
 // A run of short exercises, used by lessons and by review.
 import { h, icon, shuffle } from './dom';
 import { ALL, type Phrase } from './data';
-import { roman } from './kannada';
+import { iast, ipa } from './kannada';
 import { grade, known } from './store';
 import { canRecognise, speak, voiceState } from './speech';
 import { speakerPanel, stopAll } from './speaker';
@@ -94,7 +94,7 @@ export function runSession(root: HTMLElement, steps: Step[], end: (missed: Phras
     const foot = h('div', { class: 'foot' });
     const buttons = options.map((o) => {
       const b = h('button', { class: 'option', type: 'button' },
-        hear ? o.en : h('span', { lang: 'kn' }, o.kn), !hear && h('small', null, roman(o.kn)));
+        hear ? o.en : h('span', { lang: 'kn' }, o.kn), !hear && h('small', null, `${iast(o.kn)} ${ipa(o.kn)}`));
       b.addEventListener('click', () => {
         const ok = o === s.p;
         buttons.forEach((x, i) => { x.disabled = true; if (options[i] === s.p) x.classList.add('right'); });
@@ -102,7 +102,7 @@ export function runSession(root: HTMLElement, steps: Step[], end: (missed: Phras
         if (!hear || !ok) void speak(s.p.kn);
         result(s, ok);
         foot.replaceChildren(
-          h('p', { role: 'status' }, ok ? 'Correct.' : `It's "${hear ? s.p.en : roman(s.p.kn)}". This comes back in a moment.`), go());
+          h('p', { role: 'status' }, ok ? 'Correct.' : `It's "${hear ? s.p.en : iast(s.p.kn)}". This comes back in a moment.`), go());
       });
       return b;
     });
@@ -141,7 +141,7 @@ export function runSession(root: HTMLElement, steps: Step[], end: (missed: Phras
     let order = shuffle(words);
     if (order.join(' ') === s.p.kn) order = order.reverse();
     order.forEach((word) => {
-      const b = h('button', { class: 'chip', type: 'button', 'data-w': word }, h('span', { lang: 'kn' }, word), h('small', null, roman(word)));
+      const b = h('button', { class: 'chip', type: 'button', 'data-w': word }, h('span', { lang: 'kn' }, word), h('small', null, `${iast(word)} ${ipa(word)}`));
       b.addEventListener('click', () => {
         if (solved) return;
         (b.parentElement === bank ? line : bank).append(b);

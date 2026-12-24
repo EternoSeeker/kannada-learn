@@ -186,10 +186,10 @@ export const PAIRS: Pair[] = [
   { title: 'Short a or long ā', how: 'Hold ā for twice as long.', a: ['ಬಲ', 'right side, strength'], b: ['ಬಾಲ', 'tail'] },
   { title: 'Short o or long ō', how: 'Same mouth shape, held twice as long.', a: ['ಕೊಡು', 'give'], b: ['ಕೋಡು', 'horn'] },
   { title: 'Single t or double tt', how: 'For a double, stop your breath for a beat, then release.', a: ['ಕತೆ', 'story'], b: ['ಕತ್ತೆ', 'donkey'] },
-  { title: 'Flat n or curled N', how: 'For N, curl your tongue tip back to the roof of your mouth.', a: ['ಅನ್ನ', 'cooked rice'], b: ['ಅಣ್ಣ', 'elder brother'] },
-  { title: 'Flat l or curled L', how: 'For L, curl your tongue tip back and let it flap forward.', a: ['ಹಲ್ಲಿ', 'lizard'], b: ['ಹಳ್ಳಿ', 'village'] },
-  { title: 'Flat d or curled D', how: 'For d, touch the back of your top teeth. For D, curl back.', a: ['ಕಾದು', 'having waited'], b: ['ಕಾಡು', 'forest'] },
-  { title: 'Flat t or curled T', how: 'For t, touch the back of your top teeth. For T, curl back.', a: ['ಹತ್ತಿ', 'cotton'], b: ['ಹಟ್ಟಿ', 'hamlet'] },
+  { title: 'Flat n or curled ṇ', how: 'For ṇ, curl your tongue tip back to the roof of your mouth.', a: ['ಅನ್ನ', 'cooked rice'], b: ['ಅಣ್ಣ', 'elder brother'] },
+  { title: 'Flat l or curled ḷ', how: 'For ḷ, curl your tongue tip back and let it flap forward.', a: ['ಹಲ್ಲಿ', 'lizard'], b: ['ಹಳ್ಳಿ', 'village'] },
+  { title: 'Flat d or curled ḍ', how: 'For d, touch the back of your top teeth. For ḍ, curl back.', a: ['ಕಾದು', 'having waited'], b: ['ಕಾಡು', 'forest'] },
+  { title: 'Flat t or curled ṭ', how: 'For t, touch the back of your top teeth. For ṭ, curl back.', a: ['ಹತ್ತಿ', 'cotton'], b: ['ಹಟ್ಟಿ', 'hamlet'] },
 ];
 
 export const VOWEL_CHART: [string, string, string][] = [

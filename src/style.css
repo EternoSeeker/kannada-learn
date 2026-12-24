@@ -69,6 +69,10 @@ a { color: inherit; }
 .syl { display: inline-flex; flex-direction: column; align-items: center; padding: 0 0.08em; border-bottom: 4px solid transparent; }
 .syl b { font-size: var(--size); line-height: 1.35; font-weight: 700; }
 .syl i { font: 500 1.0625rem/1.4 var(--body); }
+.ipa { font-family: 'Noto Sans', system-ui, sans-serif; font-size: 0.95rem; color: var(--soft); }
+.phrase .ipa { font-size: 0.9rem; }
+/* The display font misplaces IAST marks, so headings that carry them use the body font. */
+.pair h3, .sheet h2 { font-family: var(--body); }
 .syl.good { border-bottom: 4px solid var(--good); }
 .syl.close { border-bottom: 4px dashed var(--close); }
 .syl.miss { border-bottom: 4px dotted var(--miss); }
