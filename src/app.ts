@@ -1,0 +1,267 @@
+import { h, icon, shuffle } from './dom';
+import { ALL, byId, CONSONANT_CHART, lessons, NOUNS, PAIRS, PATTERNS, UNITS, VOWEL_CHART, type Pair, type Phrase } from './data';
+import { roman } from './kannada';
+import { canRecognise, speak, voiceState } from './speech';
+import { speakerPanel, stopAll } from './speaker';
+import { lessonSteps, reviewSteps, runSession } from './session';
+import * as store from './store';
+
+const app = document.getElementById('app')!;
+const main = h('main', null);
+
+const TABS = [
+  ['learn', 'Learn', 'learn'], ['review', 'Review', 'review'], ['build', 'Build', 'build'],
+  ['sounds', 'Sounds', 'mic'], ['phrases', 'Phrases', 'phrases'],
+] as const;
+const nav = h('nav', { 'aria-label': 'Main' }, ...TABS.map(([id, label, ic]) => h('a', { href: `#/${id}`, 'data-tab': id }, icon(ic), label)));
+app.append(main, nav);
+
+const page = (...kids: Parameters<typeof h>[2][]) => main.replaceChildren(...kids.filter((k): k is Node => !!k && typeof k !== 'string'));
+const top = (title: string, intro?: string) => h('header', { class: 'page-top' }, h('h1', null, title), intro && h('p', null, intro));
+
+// ---------- Install ----------
+interface InstallEvent extends Event { prompt(): Promise<void> }
+let installEvent: InstallEvent | undefined;
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  installEvent = e as InstallEvent;
+  if (route()[0] === 'learn') render();
+});
+window.addEventListener('appinstalled', () => { installEvent = undefined; if (route()[0] === 'learn') render(); });
+const installButton = () => installEvent && h('button', {
+  class: 'btn', type: 'button',
+  onclick: async () => { await installEvent?.prompt(); installEvent = undefined; render(); },
+}, 'Install app');
+
+// ---------- Learn ----------
+function nextLesson() {
+  for (const u of UNITS) {
+    const ls = lessons(u);
+    for (let i = 0; i < ls.length; i++) if (!store.isDone(`${u.id}/${i}`)) return { u, i, ps: ls[i] };
+  }
+  return undefined;
+}
+
+function learn() {
+  const next = nextLesson();
+  const day = Math.floor((Date.now() - new Date().getTimezoneOffset() * 60_000) / 86_400_000);
+  const today: Phrase = next?.ps[0] ?? ALL[day % ALL.length];
+  const due = store.due().length;
+  const streak = store.streak();
+  const said = store.spokenToday();
+  page(
+    h('section', { class: 'hero' },
+      h('div', { class: 'hero-top' },
+        h('p', { class: 'brand' }, h('b', { lang: 'kn' }, 'ಮಾತು'), ' Maatu'),
+        h('a', { class: 'iconbtn', href: '#/setup', 'aria-label': 'Setup' }, icon('gear'))),
+      h('h1', null, today.en),
+      speakerPanel(today.kn, { id: today.id, also: today.also })),
+    h('section', { class: 'now' },
+      next
+        ? h('a', { class: 'btn red wide', href: `#/lesson/${next.u.id}/${next.i}` }, store.knownCount() ? `Continue: ${next.u.title}` : 'Start the first lesson')
+        : h('p', null, 'You have finished every lesson. Keep reviewing to hold on to them.'),
+      due > 0 && h('a', { class: 'btn wide', href: '#/review' }, `Review ${due} ${due === 1 ? 'phrase' : 'phrases'}`),
+      (said > 0 || streak > 1) && h('p', { class: 'quiet' },
+        `Spoken ${said} ${said === 1 ? 'time' : 'times'} today${streak > 1 ? `, ${streak} days in a row` : ''}.`),
+      installButton()),
+    h('section', { class: 'units' },
+      h('h2', null, 'Situations'),
+      ...UNITS.map((u) => h('article', { class: 'unit' },
+        h('div', { class: 'sign', lang: 'kn' }, u.sign),
+        h('div', { class: 'unit-text' },
+          h('h3', null, u.title), h('p', null, u.goal),
+          h('div', { class: 'lessons' }, ...lessons(u).map((_, i) => {
+            const done = store.isDone(`${u.id}/${i}`);
+            return h('a', { class: done ? 'lesson done' : 'lesson', href: `#/lesson/${u.id}/${i}`, 'aria-label': `${u.title}, lesson ${i + 1}${done ? ', done' : ''}` },
+              done ? icon('check') : `Lesson ${i + 1}`);
+          })))))),
+  );
+}
+
+function lesson(unitId: string, index: number) {
+  const u = UNITS.find((x) => x.id === unitId);
+  const ps = u && lessons(u)[index];
+  if (!u || !ps) { location.hash = '#/learn'; return; }
+  runSession(main, lessonSteps(ps), (missed) => {
+    store.finishLesson(`${u.id}/${index}`);
+    finished('Lesson done', `You can now say ${ps.length} more things in Kannada.`, ps, missed);
+  });
+}
+
+function review() {
+  const ids = store.due().slice(0, 12);
+  const ps = ids.map((id) => byId.get(id)).filter((p): p is Phrase => !!p);
+  if (ps.length) {
+    runSession(main, reviewSteps(ps), (missed) => finished('Review done', 'Phrases you know well now wait longer before they return.', ps, missed));
+    return;
+  }
+  page(top('Review', store.knownCount()
+    ? 'Nothing is due right now. Phrases come back here just before you would forget them.'
+    : 'Phrases you learn come back here just before you would forget them. Finish a lesson to fill this up.'),
+    h('div', { class: 'now' }, h('a', { class: 'btn red wide', href: '#/learn' }, 'Go to lessons')));
+}
+
+function finished(title: string, line: string, ps: Phrase[], missed: Phrase[]) {
+  page(top(title, line),
+    h('ul', { class: 'list' }, ...ps.map((p) => phraseRow(p, missed.includes(p) ? 'Needs practice' : undefined))),
+    h('div', { class: 'now' }, h('a', { class: 'btn red wide', href: '#/learn' }, 'Back to lessons')));
+  window.scrollTo(0, 0);
+}
+
+// ---------- Phrase rows and sheet ----------
+function sheet(title: string, content: HTMLElement) {
+  const d = h('dialog', { class: 'sheet', 'aria-label': title },
+    h('div', { class: 'sheet-top' }, h('h2', null, title),
+      h('button', { class: 'iconbtn', type: 'button', 'aria-label': 'Close', onclick: () => d.close() }, icon('close'))),
+    content);
+  d.addEventListener('click', (e) => { if (e.target === d) d.close(); });
+  d.addEventListener('close', () => { stopAll(); d.remove(); });
+  document.body.append(d);
+  d.showModal();
+}
+function phraseRow(p: Phrase, flag?: string) {
+  return h('li', null, h('button', {
+    type: 'button', class: 'phrase', onclick: () => {
+      sheet(p.en, h('div', null, speakerPanel(p.kn, { id: p.id, also: p.also }), p.note && h('p', { class: 'note' }, p.note)));
+      void speak(p.kn);
+    },
+  }, h('span', { class: 'kn', lang: 'kn' }, p.kn), h('span', { class: 'ro' }, roman(p.kn)), h('span', { class: 'en' }, p.en, flag && h('em', null, flag))));
+}
+
+function phrases() {
+  const out = h('div', null);
+  const fold = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const draw = (q: string) => {
+    const f = fold(q.trim());
+    const groups = UNITS.map((u) => ({ u, ps: u.phrases.filter((p) => !f || fold(`${p.en} ${roman(p.kn)}`).includes(f) || p.kn.includes(q.trim()) || fold(u.title).includes(f)) })).filter((g) => g.ps.length);
+    out.replaceChildren(...(groups.length
+      ? groups.map((g) => h('section', null, h('h2', null, g.u.title), h('ul', { class: 'list' }, ...g.ps.map((p) => phraseRow(p)))))
+      : [h('p', { class: 'pad' }, `No phrase matches "${q}". Try one word, like "water" or "stop".`)]));
+  };
+  draw('');
+  page(top('Phrases', 'Find what you need and hold up the phone to play it.'),
+    h('div', { class: 'pad' }, h('input', { type: 'search', placeholder: 'Search, for example "bill"', 'aria-label': 'Search phrases', oninput: (e: Event) => draw((e.target as HTMLInputElement).value) })), out);
+}
+
+// ---------- Build ----------
+let pat = PATTERNS[0];
+let noun = NOUNS[0];
+function build() {
+  if (!noun.kinds.includes(pat.kind)) noun = NOUNS.find((n) => n.kinds.includes(pat.kind))!;
+  const kn = [pat.before, noun.kn, pat.after].filter(Boolean).join(' ');
+  const slot = (name: string, items: { label: string; sub: string; on: boolean; pick(): void }[]) =>
+    h('fieldset', null, h('legend', null, name), h('div', { class: 'bank' }, ...items.map((i) =>
+      h('button', { type: 'button', class: 'chip', 'aria-pressed': String(i.on), onclick: () => { i.pick(); stopAll(); const y = window.scrollY; build(); window.scrollTo(0, y); } },
+        h('span', null, i.label), h('small', null, i.sub)))));
+  page(top('Build a sentence', 'Six patterns cover most daily needs. Swap the word and say it.'),
+    h('section', { class: 'built' }, h('h2', null, pat.en(noun.en)),
+      speakerPanel(kn, { also: pat.also?.(noun.kn) }), h('p', { class: 'note' }, pat.hint)),
+    h('div', { class: 'pad' },
+      slot('Pattern', PATTERNS.map((p) => ({ label: p.en('…'), sub: [roman(p.before), '…', roman(p.after)].filter(Boolean).join(' '), on: p === pat, pick: () => { pat = p; } }))),
+      slot('Word', NOUNS.filter((n) => n.kinds.includes(pat.kind)).map((n) => ({ label: n.en, sub: roman(n.kn), on: n === noun, pick: () => { noun = n; } })))));
+}
+
+// ---------- Sounds ----------
+function pairBlock(p: Pair) {
+  const status = h('p', { role: 'status', class: 'quiet' });
+  const words = [p.a, p.b];
+  let answer = -1;
+  const say = ([kn, en]: [string, string]) => { sheet(en, h('div', null, speakerPanel(kn))); void speak(kn); };
+  const buttons = words.map((wd, i) => h('button', {
+    type: 'button', class: 'chip', onclick: () => {
+      if (answer < 0) { say(wd); return; }
+      status.textContent = i === answer ? 'Yes, that was it.' : `It was ${roman(words[answer][0])}, ${words[answer][1]}.`;
+      answer = -1;
+    },
+  }, h('span', { lang: 'kn' }, wd[0]), h('small', null, `${roman(wd[0])}, ${wd[1]}`)));
+  return h('article', { class: 'pair' }, h('h3', null, p.title), h('p', null, p.how),
+    h('div', { class: 'bank' }, ...buttons),
+    voiceState() !== 'missing' && h('button', {
+      type: 'button', class: 'link', onclick: () => {
+        answer = Math.random() < 0.5 ? 0 : 1;
+        status.textContent = 'Which word was that? Tap it.';
+        void speak(words[answer][0]);
+      },
+    }, 'Test my ear'), status);
+}
+function sounds() {
+  const chart = (rows: [string, string, string][]) => h('div', { class: 'chart' }, ...rows.map(([l, word, en]) =>
+    h('button', {
+      type: 'button', 'aria-label': `${roman(l)}, as in ${roman(word)}, ${en}`,
+      onclick: () => { sheet(`${roman(l)}, as in "${en}"`, h('div', null, speakerPanel(word))); void speak(`${l}. ${word}`); },
+    }, h('b', { lang: 'kn' }, l), h('small', null, roman(l)))));
+  page(top('Sounds'),
+    h('section', { class: 'rules' },
+      h('p', null, h('b', null, 'ā'), 'A line on top means hold the vowel twice as long.'),
+      h('p', null, h('b', null, 'T'), 'A capital letter means curl your tongue back: T, D, N, L.'),
+      h('p', null, h('b', null, 'tt'), 'A doubled letter means pause on it, then release.')),
+    h('section', null, h('h2', null, 'Pairs that change the meaning'), ...shuffleOnce().map(pairBlock)),
+    h('section', null, h('h2', null, 'Vowels'), chart(VOWEL_CHART)),
+    h('section', null, h('h2', null, 'Consonants'), chart(CONSONANT_CHART)));
+}
+let pairOrder: Pair[] | undefined;
+const shuffleOnce = () => (pairOrder ??= store.knownCount() > 20 ? shuffle(PAIRS) : PAIRS);
+
+// ---------- Setup ----------
+function setup() {
+  const v = voiceState();
+  const sample = h('p', { role: 'status', class: 'quiet' });
+  const rate = h('input', { type: 'range', min: 0.6, max: 1.1, step: 0.05, value: store.settings.rate, id: 'rate' });
+  rate.addEventListener('change', () => { store.settings.rate = Number(rate.value); store.save(); void speak('ನಮಸ್ಕಾರ, ಹೇಗಿದ್ದೀರಾ?'); });
+  const ro = h('input', { type: 'checkbox', id: 'ro', checked: store.settings.roman });
+  ro.addEventListener('change', () => { store.settings.roman = ro.checked; store.save(); });
+  page(top('Setup'),
+    h('section', { class: 'pad stack' },
+      h('h2', null, 'Kannada voice'),
+      h('p', null, v === 'ready' ? 'A Kannada voice is ready on this device.'
+        : v === 'missing' ? 'This device has no Kannada voice yet.' : 'Tap to check that you can hear Kannada.'),
+      h('button', { class: 'btn', type: 'button', onclick: async () => { sample.textContent = (await speak('ನಮಸ್ಕಾರ, ಹೇಗಿದ್ದೀರಾ?')) ? 'If you heard nothing, follow the steps below.' : 'No voice played. Follow the steps below.'; } }, icon('play'), 'Test the voice'), sample,
+      h('details', { open: v === 'missing' }, h('summary', null, 'How to add a Kannada voice'),
+        h('p', null, 'Android: open Settings, search for "Text-to-speech", choose Speech Services by Google, then Install voice data, and pick Kannada. Reopen this app.'),
+        h('p', null, 'iPhone: open Settings, then Accessibility, and look under spoken content for Voices. Add Kannada if it is listed.')),
+      h('label', { for: 'rate' }, 'Speaking speed'), rate,
+      h('h2', null, 'Voice check'),
+      h('p', null, canRecognise()
+        ? 'Tap Say it on any phrase. The app compares what it heard with the phrase, sound by sound.'
+        : "This browser can't check speech. Use Chrome on Android for that. Here you can record yourself and compare by ear."),
+      h('p', { class: 'quiet' }, "It tells you whether you would be understood, not how native you sound. Your browser's speech service, such as Google's in Chrome, processes the audio. This app doesn't store it."),
+      h('h2', null, 'Display'),
+      h('label', { class: 'check' }, ro, 'Show pronunciation under the letters'),
+      h('h2', null, 'Progress'),
+      h('p', null, `${store.knownCount()} of ${ALL.length} phrases started. Progress is saved on this device only.`),
+      h('button', { class: 'btn', type: 'button', onclick: () => { if (confirm('Erase all progress on this device? This cannot be undone.')) { store.reset(); render(); } } }, 'Erase progress'),
+      installButton()));
+}
+
+// ---------- Routing ----------
+const route = () => location.hash.replace(/^#\/?/, '').split('/').map((s, i) => (i === 0 && !s ? 'learn' : s));
+function render() {
+  stopAll();
+  document.querySelectorAll('dialog').forEach((d) => d.close());
+  const [name, a, b] = route();
+  document.body.dataset.page = name;
+  nav.querySelectorAll('a').forEach((el) => {
+    if (el.dataset.tab === name) el.setAttribute('aria-current', 'page'); else el.removeAttribute('aria-current');
+  });
+  if (name === 'lesson') lesson(a, Number(b));
+  else if (name === 'review') review();
+  else if (name === 'build') build();
+  else if (name === 'sounds') sounds();
+  else if (name === 'phrases') phrases();
+  else if (name === 'setup') setup();
+  else learn();
+}
+window.addEventListener('hashchange', () => { render(); window.scrollTo(0, 0); });
+render();
+
+// ---------- Offline ----------
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  window.addEventListener('load', async () => {
+    try {
+      await navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`);
+      const reg = await navigator.serviceWorker.ready;
+      const files = performance.getEntriesByType('resource').map((r) => r.name).filter((u) => u.startsWith('http'));
+      reg.active?.postMessage({ precache: files });
+    } catch { /* the app still works online */ }
+  });
+}
