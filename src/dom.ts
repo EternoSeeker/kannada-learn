@@ -21,6 +21,7 @@ const PATHS: Record<string, string> = {
   review: '<path d="M20 12a8 8 0 1 1-2.5-5.8M20 3v5h-5"/>',
   build: '<rect x="3" y="4" width="8" height="7" rx="1"/><rect x="13" y="4" width="8" height="7" rx="1"/><rect x="3" y="13" width="18" height="7" rx="1"/>',
   phrases: '<path d="M4 5h16v11H10l-4 4v-4H4z"/>',
+  words: '<path d="M5 6a3 3 0 0 1 3-3h11v18H8a3 3 0 0 1-3-3zM5 18a3 3 0 0 1 3-3h11"/>',
   gear: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/>',
   close: '<path d="M5 5l14 14M19 5L5 19"/>',
   check: '<path d="M4 12.5l5.5 5.5L20 6.5"/>',

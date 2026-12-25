@@ -1,6 +1,7 @@
 import { h, icon, shuffle } from './dom';
 import { ALL, byId, CONSONANT_CHART, lessons, NOUNS, PAIRS, PATTERNS, UNITS, VOWEL_CHART, type Pair, type Phrase } from './data';
 import { casual, iast, ipa } from './kannada';
+import { Busy, headword, lookUp, wordLink, type Meaning } from './dictionary';
 import { canRecognise, speak, voiceState } from './speech';
 import { speakerPanel, stopAll } from './speaker';
 import { lessonSteps, reviewSteps, runSession } from './session';
@@ -11,7 +12,7 @@ const main = h('main', null);
 
 const TABS = [
   ['learn', 'Learn', 'learn'], ['review', 'Review', 'review'], ['build', 'Build', 'build'],
-  ['sounds', 'Sounds', 'mic'], ['phrases', 'Phrases', 'phrases'],
+  ['sounds', 'Sounds', 'mic'], ['phrases', 'Phrases', 'phrases'], ['words', 'Words', 'words'],
 ] as const;
 const nav = h('nav', { 'aria-label': 'Main' }, ...TABS.map(([id, label, ic]) => h('a', { href: `#/${id}`, 'data-tab': id }, icon(ic), label)));
 app.append(main, nav);
@@ -118,6 +119,7 @@ function sheet(title: string, content: HTMLElement) {
   d.addEventListener('close', () => { stopAll(); d.remove(); });
   document.body.append(d);
   d.showModal();
+  return d;
 }
 function phraseRow(p: Phrase, flag?: string) {
   return h('li', null, h('button', {
@@ -128,19 +130,98 @@ function phraseRow(p: Phrase, flag?: string) {
   }, h('span', { class: 'kn', lang: 'kn' }, p.kn), h('span', { class: 'ro' }, iast(p.kn)), h('span', { class: 'ipa' }, ipa(p.kn)), h('span', { class: 'en' }, p.en, flag && h('em', null, flag))));
 }
 
+const fold = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 function phrases() {
   const out = h('div', null);
-  const fold = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   const draw = (q: string) => {
     const f = fold(q.trim());
     const groups = UNITS.map((u) => ({ u, ps: u.phrases.filter((p) => !f || fold(`${p.en} ${iast(p.kn)} ${casual(p.kn)}`).includes(f) || p.kn.includes(q.trim()) || fold(u.title).includes(f)) })).filter((g) => g.ps.length);
     out.replaceChildren(...(groups.length
       ? groups.map((g) => h('section', null, h('h2', null, g.u.title), h('ul', { class: 'list' }, ...g.ps.map((p) => phraseRow(p)))))
-      : [h('p', { class: 'pad' }, `No phrase matches "${q}". Try one word, like "water" or "stop".`)]));
+      : [h('p', { class: 'pad' }, `No phrase matches "${q}". `,
+        h('a', { href: `#/words/${encodeURIComponent(q.trim())}` }, 'Look it up in the dictionary'), '.')]));
   };
   draw('');
   page(top('Phrases', 'Find what you need and hold up the phone to play it.'),
     h('div', { class: 'pad' }, h('input', { type: 'search', placeholder: 'Search, for example "bill"', 'aria-label': 'Search phrases', oninput: (e: Event) => draw((e.target as HTMLInputElement).value) })), out);
+}
+
+// ---------- Dictionary ----------
+function wordRow(kn: string, en: string, meanings: Meaning[], onClose: () => void) {
+  return h('li', null, h('button', {
+    type: 'button', class: 'phrase', onclick: () => {
+      const label = () => (store.isSaved(kn) ? 'Remove from saved words' : 'Save word');
+      const keep = h('button', {
+        class: 'btn wide', type: 'button',
+        onclick: () => { store.toggleWord(kn, en); keep.textContent = label(); },
+      }, label());
+      sheet(iast(kn), h('div', { class: 'stack' },
+        speakerPanel(kn),
+        meanings.length
+          ? h('ol', { class: 'meanings' }, ...meanings.slice(0, 8).map((m) => h('li', null, m.pos && h('i', null, `${m.pos} `), m.text)))
+          : h('p', null, en),
+        keep,
+        h('p', { class: 'quiet' }, h('a', { href: wordLink(kn), target: '_blank', rel: 'noopener' }, 'Full entry on Wiktionary')))).addEventListener('close', onClose);
+      void speak(kn);
+    },
+  }, h('span', { class: 'kn', lang: 'kn' }, kn), h('span', { class: 'ro' }, iast(kn)), h('span', { class: 'ipa' }, ipa(kn)), h('span', null, en)));
+}
+
+/** Phrases already in the app that use the word. These work offline. */
+function phrasesWith(word: string) {
+  const f = fold(word);
+  const start = new RegExp(`(^|[^a-z])${f.replace(/[.*+?^$()]/g, '\\$&')}`);
+  return ALL.filter((p) => p.kn.includes(word) || start.test(fold(p.en)) || start.test(fold(casual(p.kn)))).slice(0, 5);
+}
+
+function dictionary(encoded = '') {
+  let query = encoded;
+  try { query = decodeURIComponent(encoded); } catch { /* typed by hand into the address */ }
+  query = query.trim();
+
+  const input = h('input', { type: 'search', value: query, placeholder: 'water, or ನೀರು', 'aria-label': 'Word in English or Kannada', enterkeyhint: 'search', autocapitalize: 'none' });
+  const form = h('form', {
+    class: 'pad lookup', role: 'search', onsubmit: (e: Event) => {
+      e.preventDefault();
+      const next = `#/words/${encodeURIComponent(input.value.trim())}`;
+      if (location.hash === next) render(); else location.hash = next;
+    },
+  }, input, h('button', { class: 'btn primary', type: 'submit' }, 'Look up'));
+
+  const results = h('section', { 'aria-live': 'polite' });
+  const saved = h('section', null);
+  const drawSaved = () => {
+    const words = store.savedWords();
+    saved.replaceChildren(h('h2', null, 'Saved words'), words.length
+      ? h('ul', { class: 'list' }, ...words.map((w) => wordRow(w.kn, w.en, [], drawSaved)))
+      : h('p', { class: 'pad quiet' }, 'Words you save appear here.'));
+  };
+
+  const search = async () => {
+    results.replaceChildren(h('p', { class: 'pad' }, 'Looking up…'));
+    try {
+      const words = await lookUp(query);
+      results.replaceChildren(words.length
+        ? h('ul', { class: 'list' }, ...words.map((w) => wordRow(w.kn, [...new Set(w.meanings.map((m) => m.text))].slice(0, 2).join('; '), w.meanings, () => {})))
+        : h('p', { class: 'pad' }, `No Kannada word found for "${query}". Try one word in its plain form, like "eat" rather than "eating".`));
+    } catch (e) {
+      results.replaceChildren(h('div', { class: 'pad stack' },
+        h('p', null, e instanceof Busy ? 'Wiktionary is busy just now. Wait a minute, then try again.' : "Couldn't reach the dictionary. Check your connection and try again."),
+        h('button', { class: 'btn', type: 'button', onclick: search }, 'Try again')));
+    }
+  };
+
+  const word = headword(query);
+  const inApp = word ? phrasesWith(word) : [];
+  const credit = h('p', { class: 'pad quiet credit' }, 'Dictionary results come from ',
+    h('a', { href: 'https://en.wiktionary.org', target: '_blank', rel: 'noopener' }, 'Wiktionary'),
+    ' (CC BY-SA). The words you look up are sent to it.');
+  page(top('Dictionary', 'Look up a word in English or in Kannada script.'), form,
+    word ? results : h('div', { class: 'pad bank' }, ...['water', 'friend', 'book', 'ಮನೆ'].map((w) => h('a', { class: 'lesson', href: `#/words/${encodeURIComponent(w)}` }, w))),
+    inApp.length > 0 && h('section', null, h('h2', null, 'Phrases that use it'), h('ul', { class: 'list' }, ...inApp.map((p) => phraseRow(p)))),
+    !word && saved,
+    credit);
+  if (word) void search(); else drawSaved();
 }
 
 // ---------- Build ----------
@@ -229,7 +310,7 @@ function setup() {
       h('label', { class: 'check' }, ro, 'Show IAST and IPA pronunciation'),
       h('h2', null, 'Progress'),
       h('p', null, `${store.knownCount()} of ${ALL.length} phrases started. Progress is saved on this device only.`),
-      h('button', { class: 'btn', type: 'button', onclick: () => { if (confirm('Erase all progress on this device? This cannot be undone.')) { store.reset(); render(); } } }, 'Erase progress'),
+      h('button', { class: 'btn', type: 'button', onclick: () => { if (confirm('Erase all progress and saved words on this device? This cannot be undone.')) { store.reset(); render(); } } }, 'Erase progress'),
       installButton()));
 }
 
@@ -248,6 +329,7 @@ function render() {
   else if (name === 'build') build();
   else if (name === 'sounds') sounds();
   else if (name === 'phrases') phrases();
+  else if (name === 'words') dictionary(a);
   else if (name === 'setup') setup();
   else learn();
 }

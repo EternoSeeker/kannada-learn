@@ -18,6 +18,7 @@ An installable web app for learning everyday spoken Kannada, with audio and a vo
 
 - `src/data.ts`: phrases, sentence patterns, letters. Add your own phrases here.
 - `src/kannada.ts`: splits Kannada into syllables, writes IAST and IPA, scores speech.
+- `src/dictionary.ts`: word lookups from Wiktionary (free, no key; text is CC BY-SA 4.0).
 - `src/speech.ts`: Kannada voice, speech recognition, recording.
 - `src/app.ts`: screens.
 - `public/manifest.json`, `public/sw.js`: install and offline support.

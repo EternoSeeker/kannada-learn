@@ -125,6 +125,13 @@ input[type='range'] { width: 100%; accent-color: var(--primary); min-height: 2.5
 summary { min-height: 2.75rem; display: list-item; padding: 0.6rem 0; cursor: pointer; font-weight: 600; }
 details p + p { margin-top: 0.5rem; }
 
+/* Dictionary */
+.lookup { display: flex; gap: 0.6rem; margin-bottom: 1rem; }
+.lookup input { flex: 1; min-width: 0; }
+.meanings { padding-left: 1.2rem; margin-bottom: 0; }
+.meanings i { color: var(--soft); }
+.credit { margin-top: 2rem; }
+
 /* Build, sounds */
 .built { background: var(--fill); padding: 1.25rem; }
 .built h2 { padding: 0 !important; margin-bottom: 0.25rem; }

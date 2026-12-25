@@ -1,13 +1,15 @@
 // Progress and settings, kept on this device.
 interface Card { box: number; due: number; best: number }
+export interface SavedWord { kn: string; en: string }
 interface Saved {
   cards: Record<string, Card>;
   done: string[];
+  words: SavedWord[];
   days: Record<string, number>;
   settings: { rate: number; roman: boolean };
 }
 const KEY = 'maatu';
-const fresh = (): Saved => ({ cards: {}, done: [], days: {}, settings: { rate: 0.85, roman: true } });
+const fresh = (): Saved => ({ cards: {}, done: [], words: [], days: {}, settings: { rate: 0.85, roman: true } });
 
 function load(): Saved {
   try {
@@ -42,6 +44,13 @@ export const known = (id: string) => id in data.cards;
 export const knownCount = () => Object.keys(data.cards).length;
 export const due = () =>
   Object.entries(data.cards).filter(([, c]) => c.due <= Date.now()).sort((a, b) => a[1].due - b[1].due).map(([id]) => id);
+
+export const savedWords = () => data.words;
+export const isSaved = (kn: string) => data.words.some((w) => w.kn === kn);
+export function toggleWord(kn: string, en: string) {
+  data.words = isSaved(kn) ? data.words.filter((w) => w.kn !== kn) : [{ kn, en }, ...data.words];
+  save();
+}
 
 export const finishLesson = (key: string) => { if (!data.done.includes(key)) data.done.push(key); save(); };
 export const isDone = (key: string) => data.done.includes(key);
