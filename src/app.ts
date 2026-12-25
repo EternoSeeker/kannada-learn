@@ -1,7 +1,7 @@
 import { h, icon, shuffle } from './dom';
 import { ALL, byId, CONSONANT_CHART, lessons, NOUNS, PAIRS, PATTERNS, UNITS, VOWEL_CHART, type Pair, type Phrase } from './data';
 import { casual, iast, ipa } from './kannada';
-import { Busy, headword, lookUp, wordLink, type Meaning } from './dictionary';
+import { Busy, headword, lookUp, wordLink } from './dictionary';
 import { canRecognise, speak, voiceState } from './speech';
 import { speakerPanel, stopAll } from './speaker';
 import { lessonSteps, reviewSteps, runSession } from './session';
@@ -146,33 +146,42 @@ function phrases() {
     h('div', { class: 'pad' }, h('input', { type: 'search', placeholder: 'Search, for example "bill"', 'aria-label': 'Search phrases', oninput: (e: Event) => draw((e.target as HTMLInputElement).value) })), out);
 }
 
-// ---------- Dictionary ----------
-function wordRow(kn: string, en: string, meanings: Meaning[], onClose: () => void) {
-  return h('li', null, h('button', {
+// ---------- Dictionary and favourites ----------
+function wordRow(word: store.Favourite, onClose?: () => void) {
+  const fav = h('button', { class: 'iconbtn fav', type: 'button', 'aria-label': `Favourite ${iast(word.kn)}` }, icon('heart'));
+  const mark = () => fav.setAttribute('aria-pressed', String(store.isFavourite(word.kn)));
+  fav.addEventListener('click', () => { store.toggleFavourite(word); mark(); });
+  mark();
+  const meanings = word.meanings ?? [];
+  return h('li', { class: 'entry' }, h('button', {
     type: 'button', class: 'phrase', onclick: () => {
-      const label = () => (store.isSaved(kn) ? 'Remove from saved words' : 'Save word');
+      const label = () => (store.isFavourite(word.kn) ? 'Remove from favourites' : 'Add to favourites');
       const keep = h('button', {
         class: 'btn wide', type: 'button',
-        onclick: () => { store.toggleWord(kn, en); keep.textContent = label(); },
+        onclick: () => { store.toggleFavourite(word); keep.textContent = label(); mark(); },
       }, label());
-      sheet(iast(kn), h('div', { class: 'stack' },
-        speakerPanel(kn),
+      const d = sheet(iast(word.kn), h('div', { class: 'stack' },
+        speakerPanel(word.kn),
         meanings.length
-          ? h('ol', { class: 'meanings' }, ...meanings.slice(0, 8).map((m) => h('li', null, m.pos && h('i', null, `${m.pos} `), m.text)))
-          : h('p', null, en),
+          ? h('ol', { class: 'meanings' }, ...meanings.map((m) => h('li', null, m.pos && h('i', null, `${m.pos} `), m.text)))
+          : h('p', null, word.en),
         keep,
-        h('p', { class: 'quiet' }, h('a', { href: wordLink(kn), target: '_blank', rel: 'noopener' }, 'Full entry on Wiktionary')))).addEventListener('close', onClose);
-      void speak(kn);
+        h('p', { class: 'quiet' }, h('a', { href: wordLink(word.kn), target: '_blank', rel: 'noopener' }, 'Full entry on Wiktionary (needs internet)'))));
+      if (onClose) d.addEventListener('close', onClose);
+      void speak(word.kn);
     },
-  }, h('span', { class: 'kn', lang: 'kn' }, kn), h('span', { class: 'ro' }, iast(kn)), h('span', { class: 'ipa' }, ipa(kn)), h('span', null, en)));
+  }, h('span', { class: 'kn', lang: 'kn' }, word.kn), h('span', { class: 'ro' }, iast(word.kn)), h('span', { class: 'ipa' }, ipa(word.kn)), h('span', null, word.en)), fav);
 }
 
-/** Phrases already in the app that use the word. These work offline. */
-function phrasesWith(word: string) {
-  const f = fold(word);
-  const start = new RegExp(`(^|[^a-z])${f.replace(/[.*+?^$()]/g, '\\$&')}`);
-  return ALL.filter((p) => p.kn.includes(word) || start.test(fold(p.en)) || start.test(fold(casual(p.kn)))).slice(0, 5);
+/** Does this Kannada, with its English, match what was typed? */
+function matches(typed: string, kn: string, english: string) {
+  const start = new RegExp(`(^|[^a-z])${fold(typed).replace(/[.*+?^$()]/g, '\\$&')}`);
+  return kn.includes(typed) || start.test(fold(english)) || start.test(fold(casual(kn)));
 }
+/** Phrases already in the app that use the word. These work offline. */
+const phrasesWith = (word: string) => ALL.filter((p) => matches(word, p.kn, p.en)).slice(0, 5);
+const favouritesWith = (word: string) => store.favourites()
+  .filter((w) => matches(word, w.kn, [w.en, ...(w.meanings ?? []).map((m) => m.text)].join('; ')));
 
 function dictionary(encoded = '') {
   let query = encoded;
@@ -191,10 +200,10 @@ function dictionary(encoded = '') {
   const results = h('section', { 'aria-live': 'polite' });
   const saved = h('section', null);
   const drawSaved = () => {
-    const words = store.savedWords();
-    saved.replaceChildren(h('h2', null, 'Saved words'), words.length
-      ? h('ul', { class: 'list' }, ...words.map((w) => wordRow(w.kn, w.en, [], drawSaved)))
-      : h('p', { class: 'pad quiet' }, 'Words you save appear here.'));
+    const words = store.favourites();
+    saved.replaceChildren(h('h2', null, 'Favourites'), words.length
+      ? h('ul', { class: 'list' }, ...words.map((w) => wordRow(w, drawSaved)))
+      : h('p', { class: 'pad quiet' }, 'Tap the heart on a word to keep it here. Favourites work without internet.'));
   };
 
   const search = async () => {
@@ -202,12 +211,16 @@ function dictionary(encoded = '') {
     try {
       const words = await lookUp(query);
       results.replaceChildren(words.length
-        ? h('ul', { class: 'list' }, ...words.map((w) => wordRow(w.kn, [...new Set(w.meanings.map((m) => m.text))].slice(0, 2).join('; '), w.meanings, () => {})))
+        ? h('ul', { class: 'list' }, ...words.map((w) => wordRow({
+          kn: w.kn, en: [...new Set(w.meanings.map((m) => m.text))].slice(0, 2).join('; '), meanings: w.meanings.slice(0, 8),
+        })))
         : h('p', { class: 'pad' }, `No Kannada word found for "${query}". Try one word in its plain form, like "eat" rather than "eating".`));
     } catch (e) {
+      const mine = favouritesWith(word);
       results.replaceChildren(h('div', { class: 'pad stack' },
-        h('p', null, e instanceof Busy ? 'Wiktionary is busy just now. Wait a minute, then try again.' : "Couldn't reach the dictionary. Check your connection and try again."),
+        h('p', null, e instanceof Busy ? 'Wiktionary is busy just now. Wait a minute, then try again.' : "You seem to be offline, or Wiktionary can't be reached. Your favourites still work."),
         h('button', { class: 'btn', type: 'button', onclick: search }, 'Try again')));
+      if (mine.length) results.append(h('h2', null, 'From your favourites'), h('ul', { class: 'list' }, ...mine.map((w) => wordRow(w))));
     }
   };
 
@@ -217,9 +230,9 @@ function dictionary(encoded = '') {
     h('a', { href: 'https://en.wiktionary.org', target: '_blank', rel: 'noopener' }, 'Wiktionary'),
     ' (CC BY-SA). The words you look up are sent to it.');
   page(top('Dictionary', 'Look up a word in English or in Kannada script.'), form,
-    word ? results : h('div', { class: 'pad bank' }, ...['water', 'friend', 'book', 'ಮನೆ'].map((w) => h('a', { class: 'lesson', href: `#/words/${encodeURIComponent(w)}` }, w))),
+    word ? results : saved,
+    !word && h('div', { class: 'pad bank examples' }, ...['water', 'friend', 'book', 'ಮನೆ'].map((w) => h('a', { class: 'lesson', href: `#/words/${encodeURIComponent(w)}` }, w))),
     inApp.length > 0 && h('section', null, h('h2', null, 'Phrases that use it'), h('ul', { class: 'list' }, ...inApp.map((p) => phraseRow(p)))),
-    !word && saved,
     credit);
   if (word) void search(); else drawSaved();
 }
@@ -310,7 +323,7 @@ function setup() {
       h('label', { class: 'check' }, ro, 'Show IAST and IPA pronunciation'),
       h('h2', null, 'Progress'),
       h('p', null, `${store.knownCount()} of ${ALL.length} phrases started. Progress is saved on this device only.`),
-      h('button', { class: 'btn', type: 'button', onclick: () => { if (confirm('Erase all progress and saved words on this device? This cannot be undone.')) { store.reset(); render(); } } }, 'Erase progress'),
+      h('button', { class: 'btn', type: 'button', onclick: () => { if (confirm('Erase all progress on this device? Your favourite words are kept. This cannot be undone.')) { store.reset(); render(); } } }, 'Erase progress'),
       installButton()));
 }
 

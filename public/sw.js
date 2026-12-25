@@ -1,6 +1,8 @@
 const CACHE = 'maatu-v2';
 const SHELL = ['./', './manifest.json', './icons/icon-192.png', './icons/icon-512.png'];
 const FONT_HOSTS = ['fonts.googleapis.com', 'fonts.gstatic.com'];
+// The files are the same for every request, so a saved copy counts whatever headers came with it.
+const ANY = { ignoreVary: true };
 const cacheable = (url) => url.origin === self.location.origin || FONT_HOSTS.includes(url.hostname);
 
 self.addEventListener('install', (e) => {
@@ -23,7 +25,7 @@ self.addEventListener('message', (e) => {
       Promise.all(
         e.data.precache
           .filter((u) => cacheable(new URL(u)))
-          .map(async (u) => { if (!(await c.match(u))) await c.add(new Request(u, { mode: 'cors' })).catch(() => {}); }),
+          .map(async (u) => { if (!(await c.match(u, ANY))) await c.add(new Request(u, { mode: 'cors' })).catch(() => {}); }),
       )),
   );
 });
@@ -39,12 +41,12 @@ self.addEventListener('fetch', (e) => {
           if (r.ok) { const copy = r.clone(); caches.open(CACHE).then((c) => c.put('./', copy)); }
           return r;
         })
-        .catch(() => caches.match('./')),
+        .catch(() => caches.match('./', ANY)),
     );
     return;
   }
   e.respondWith(
-    caches.match(request).then((hit) => hit || fetch(request).then((r) => {
+    caches.match(request, ANY).then((hit) => hit || fetch(request).then((r) => {
       if (r.ok) { const copy = r.clone(); caches.open(CACHE).then((c) => c.put(request, copy)); }
       return r;
     })),

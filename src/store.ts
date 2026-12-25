@@ -1,10 +1,13 @@
-// Progress and settings, kept on this device.
+// Progress, favourites and settings, kept on this device.
+import type { Meaning } from './dictionary';
+
 interface Card { box: number; due: number; best: number }
-export interface SavedWord { kn: string; en: string }
+/** A favourite keeps its meanings, so that it can be read with no network. */
+export interface Favourite { kn: string; en: string; meanings?: Meaning[] }
 interface Saved {
   cards: Record<string, Card>;
   done: string[];
-  words: SavedWord[];
+  words: Favourite[];
   days: Record<string, number>;
   settings: { rate: number; roman: boolean };
 }
@@ -45,10 +48,15 @@ export const knownCount = () => Object.keys(data.cards).length;
 export const due = () =>
   Object.entries(data.cards).filter(([, c]) => c.due <= Date.now()).sort((a, b) => a[1].due - b[1].due).map(([id]) => id);
 
-export const savedWords = () => data.words;
-export const isSaved = (kn: string) => data.words.some((w) => w.kn === kn);
-export function toggleWord(kn: string, en: string) {
-  data.words = isSaved(kn) ? data.words.filter((w) => w.kn !== kn) : [{ kn, en }, ...data.words];
+export const favourites = () => data.words;
+export const isFavourite = (kn: string) => data.words.some((w) => w.kn === kn);
+export function toggleFavourite(word: Favourite) {
+  if (isFavourite(word.kn)) data.words = data.words.filter((w) => w.kn !== word.kn);
+  else {
+    data.words = [word, ...data.words];
+    // Ask the browser not to clear this when the phone runs low on space.
+    void navigator.storage?.persist?.().catch(() => {});
+  }
   save();
 }
 
@@ -68,6 +76,6 @@ export function streak(): number {
 }
 export function reset() {
   const keep = data.settings;
-  data = { ...fresh(), settings: keep };
+  data = { ...fresh(), settings: keep, words: data.words };
   save();
 }
